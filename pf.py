@@ -21,10 +21,11 @@ U incoming usage, O outgoing usage. It rebuilds itself when the file count, the
 newest mtime or the total size changes.
 """
 import os, re, sys, subprocess, time, json, math, hashlib
+from functools import lru_cache
 
 SKIP_DIR = {".git",".pf","node_modules","build",".build","dist","Pods","DerivedData",
             ".next","out","venv",".venv","__pycache__",".cache","coverage",".swiftpm",
-            "xcuserdata",".gradle","target",".turbo",".vercel","worktrees",
+            "xcuserdata",".gradle","target",".turbo",".vercel","worktrees",".worktrees",
             ".playwright-mcp","Carthage","vendor","third_party",
             "raw","decompiled","teardowns","smali","jadx","Generated","generated",
             "Externals","Frameworks","Sources_generated","site-packages","bower_components"}
@@ -33,7 +34,7 @@ EXT_LANG = {".swift":"swift",".ts":"ts",".tsx":"ts",".js":"js",".jsx":"js",".mjs
             ".py":"py",".html":"html",".css":"css",".scss":"css",".md":"md",
             ".rs":"rs",".go":"go",".rb":"rb",".java":"java",".kt":"kt",".sh":"sh",
             ".json":"json",".yml":"yml",".yaml":"yml",".toml":"toml",".sql":"sql"}
-MAXBYTES = 1_200_000
+MAXBYTES = int(os.environ.get("PF_MAXBYTES", "1200000"))   # raise for a tree of prettified bundles
 
 DECL = [
  # (regex, kind)
@@ -62,9 +63,11 @@ STOP = set("the a an and or of to in for with on at by is are be as it its this 
 WORD = re.compile(r"[A-Za-z][A-Za-z0-9']+")
 CAMEL = re.compile(r'[A-Z]+(?![a-z])|[A-Z][a-z0-9]*|[a-z0-9]+')
 
+@lru_cache(None)
 def split_name(n):
     return [p.lower() for p in CAMEL.findall(n.replace('_',' ').replace('-',' ')) if p]
 
+@lru_cache(None)
 def split_stem(n):
     return [stem(p) for p in split_name(n)]
 
@@ -80,6 +83,7 @@ main real actual exact single one two some any all each every own new old curren
 project repo folder dir directory source sources app application system""".split())
 
 SUF = (("ies","y"), ("ied","y"), ("ing",""), ("ed",""), ("es","e"), ("s",""))
+@lru_cache(None)
 def stem(w):
     """Both sides of every comparison pass through here, so consistency beats grammar."""
     for suf, rep in SUF:
@@ -296,6 +300,7 @@ def resolve(name):
     hits.sort(key=len)
     return hits[0] if hits else None
 
+@lru_cache(None)                                # a // call asks many questions of one index
 def load(root, auto=True):
     p = idx_path(root)
     if not os.path.exists(p):

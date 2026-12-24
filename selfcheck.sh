@@ -66,4 +66,12 @@ pf -c | grep -q "swift:1" || fail "a vendored or decompiled tree entered the ind
 for i in 1 2 3 4 5; do printf "struct More$i: View {}\n" > "src/More$i.swift"; done
 PF_MAX=2 python3 "$PFPY" -i 2>&1 | grep -q "stopped at the cap" || fail "the cap printed no warning"
 cd "$T"; rm -rf "$V"
-echo "pf selfcheck: 14/14 pass"
+# --- a git worktree under .worktrees stays out of the project's index, and is still a project of its own ---
+W=$(mktemp -d)/p; mkdir -p "$W/src" "$W/.worktrees/x/src"; cd "$W"; git init -q .
+printf 'struct Real: View {}\n' > src/Real.swift
+printf 'gitdir: %s\n' "$W/.git" > .worktrees/x/.git
+printf 'struct Copy: View {}\n' > .worktrees/x/src/Copy.swift
+pf -c | grep -q "swift:1" || fail "a worktree copy entered the index"
+cd .worktrees/x; pf copy | grep -q "Copy:1" || fail "pf inside a worktree did not find its code"
+cd "$T"; rm -rf "$W"
+echo "pf selfcheck: 15/15 pass"
